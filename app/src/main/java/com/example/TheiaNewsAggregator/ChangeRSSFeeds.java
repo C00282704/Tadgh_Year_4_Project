@@ -38,6 +38,10 @@ import okhttp3.Response;
 import java.util.ArrayList;
 import java.util.List;
 
+import android.util.Xml;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+
 import android.webkit.URLUtil;
 import java.net.MalformedURLException;
 import java.net.URL;
