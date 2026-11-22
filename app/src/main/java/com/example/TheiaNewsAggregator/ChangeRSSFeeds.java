@@ -103,7 +103,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 urls.add("https://www.rte.ie/feeds/rss/?index=/news/");
                 urls.add("https://www.derryjournal.com/rss");
                 urls.add("https://www.irishtimes.com/cmlink/news-1.1319192");
-                urls.add("tps://www.independent.ie/breaking-news/irish-news/?service=Rss");
+                urls.add("https://www.independent.ie/breaking-news/irish-news/?service=Rss");
             }
             /////////////////////////////////////////////////////
             //Create check boxes from below using urls
@@ -193,20 +193,58 @@ public class ChangeRSSFeeds extends AppCompatActivity {
         }
     }
 
-    public String changeFeedName(){
-        String name;
-        new AlertDialog.Builder(view.getContext())
-            .setTitle("Change Feed Name?").setView(input)
-            .setPositiveButton("Yes", (dialog2, selectOpt) -> {
-                name = input.getText().toString();
-            })
-            .setNegativeButton("No", (dialog2, selectOpt) -> {
-            })
-        .show();
-        return name;
-    }
+    private String fetchFeedTitle(String feedUrl) {
+        OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.SECONDS)
+                .build();
+        Request request = new Request.Builder()
+                .url(feedUrl)
+                .header("User-Agent", "Mozilla/5.0 (Android) TheiaNewsAggregator")
+                .build();
+        try (Response response = client.newCall(request).execute()) {
+            if (!response.isSuccessful() || response.body() == null){
+                return null;
+            }
 
-    
+            XmlPullParser parser = Xml.newPullParser();
+            parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
+            parser.setInput(response.body().byteStream(), null);
+            return extractFeedTitle(parser);
+        } catch (IOException | XmlPullParserException e) {
+            return null;
+        }
+    }
+    static String extractFeedTitle(XmlPullParser parser) throws XmlPullParserException, IOException {
+        int containerDepth = -1;
+
+        int event = parser.getEventType();
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG) {
+                String tag = parser.getName();
+                int depth = parser.getDepth();
+
+                // The outermost tag tells us what kind of document this is
+                if (depth == 1 && !tag.equals("rss") && !tag.equals("feed") && !tag.equals("RDF")) {
+                    return null; // not RSS or Atom, e.g. an ordinary web page
+                }
+
+                if (tag.equals("channel") || tag.equals("feed")) {
+                    containerDepth = depth;
+                } else if (tag.equals("title") && depth == containerDepth + 1) {
+                    String title = parser.nextText().trim();
+                    if(title.isEmpty()){
+                        return null;
+                    } else{
+                       return title; 
+                    }
+                    
+                }
+            }
+            event = parser.next();
+        }
+        return null;
+    }
 
     public boolean isValidUrlSyntax(String urlString) {
         if (urlString == null || urlString.trim().isEmpty()) {
