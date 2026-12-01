@@ -52,7 +52,7 @@ import java.util.concurrent.Executors;
 
 public class ChangeRSSFeeds extends AppCompatActivity {
 
-    private final Set<String> prefLinks  = new LinkedHashSet<>();
+    List<String> prefLinks = new ArrayList<>();
 
     private final ExecutorService titleExecutor = Executors.newFixedThreadPool(4);
 
@@ -115,7 +115,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 String json = gson.toJson(urls);
                 prefs.edit().putString("RSSFeeds", json).apply();
                 for(int i = 0; i < urls.size(); i++){
-                    addFeedCheckBox(mainContainer, selectedUrls.contains(urls.get(i)), false);
+                    addFeedCheckBox(mainContainer, urls.get(i), false);
                 }
             }
             /////////////////////////////////////////////////////
@@ -189,7 +189,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                         .show();
                 }
             });
-        if(mainContainter.empty()){
+        if(mainContainer.empty()){
             createCheckBoxes(mainContainer, finalUrls, prefLinks, selectedUrls);
         }
         applyButton.setEnabled(true);
