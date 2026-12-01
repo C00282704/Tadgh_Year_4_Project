@@ -189,7 +189,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                         .show();
                 }
             });
-        if(mainContainer.empty()){
+        if(mainContainer.getChildCount() == 0){
             createCheckBoxes(mainContainer, finalUrls, prefLinks, selectedUrls);
         }
         applyButton.setEnabled(true);
