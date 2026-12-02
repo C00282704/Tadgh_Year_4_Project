@@ -54,7 +54,11 @@ public class ChangeRSSFeeds extends AppCompatActivity {
 
     List<String> prefLinks = new ArrayList<>();
 
-    private final ExecutorService titleExecutor = Executors.newFixedThreadPool(4);
+    private final ExecutorService backgroundExecutor = Executors.newFixedThreadPool(4);
+    private static final OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.SECONDS)
+                .build();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -68,7 +72,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
         });
         
         LinearLayout mainContainer = findViewById(R.id.LLMain);
-        supabaseFeeds(mainContainer);
+    
         //Get the amount of rows
         //Get the name for each Site for the CheckBox Names
         //Get for CBS, add on click that adds them to array
@@ -114,9 +118,9 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 urls.add("https://www.independent.ie/breaking-news/irish-news/?service=Rss");
                 String json = gson.toJson(urls);
                 prefs.edit().putString("RSSFeeds", json).apply();
-                for(int i = 0; i < urls.size(); i++){
-                    addFeedCheckBox(mainContainer, urls.get(i), false);
-                }
+                // for(int i = 0; i < urls.size(); i++){
+                //     addFeedCheckBox(mainContainer, urls.get(i), false);
+                // }
             }
             /////////////////////////////////////////////////////
             //Create check boxes from below using urls
@@ -134,6 +138,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 selUrls = new ArrayList<String>();
             }
             final List<String> selectedUrls = selUrls;
+            supabaseFeeds(mainContainer, selUrls);
 
             final List<String> finalUrls = urls;
             ImageButton addButton = findViewById(R.id.addFeedButton);
@@ -168,11 +173,10 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                                             } else {
                                                 feeds.add(userText);
                                                 prefs.edit().putString("RSSFeeds", gson.toJson(feeds)).apply();
-                                                mainContainer.removeAllViews();
                                                 addFeedCheckBox(mainContainer, userText, true);
                                             }
                                         }catch(JsonSyntaxException j){
-                                            feeds = new ArrayList<>();
+                                            feeds = new ArrayList<String>();
                                         }
                                     } else {
                                         feeds = new ArrayList<String>();
@@ -189,22 +193,16 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                         .show();
                 }
             });
-        if(mainContainer.getChildCount() == 0){
-            createCheckBoxes(mainContainer, finalUrls, prefLinks, selectedUrls);
-        }
+        createCheckBoxes(mainContainer, finalUrls, prefLinks, selectedUrls);
         applyButton.setEnabled(true);
     }
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        titleExecutor.shutdownNow();
+        backgroundExecutor.shutdownNow();
     }
 
     private String fetchFeedTitle(String feedUrl) {
-        OkHttpClient client = new OkHttpClient.Builder()
-                .connectTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(5, TimeUnit.SECONDS)
-                .build();
         Request request = new Request.Builder()
                 .url(feedUrl)
                 .header("User-Agent", "Mozilla/5.0 (Android) TheiaNewsAggregator")
@@ -282,7 +280,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        titleExecutor.execute(() -> {
+        backgroundExecutor.execute(() -> {
             String title = fetchFeedTitle(feedUrl);
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed() && title != null){
@@ -291,7 +289,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             });
         });
     }
-    public  void createCheckBoxes(LinearLayout mainContainer, List<String> feeds, List<String> prefLinks, List<String> selectedUrls){
+    public  void createCheckBoxes(LinearLayout mainContainer, List<String> feeds, List<String> urls, List<String> selectedUrls){
         for (int i = 0; i < feeds.size(); i++) {
             Log.i("LOG", "Check Box Creating");
             //Create button
@@ -299,13 +297,14 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             CheckBox newCB = new CheckBox(ChangeRSSFeeds.this);
             newCB.setText(feeds.get(i));
             int index = i;
+            String feedUrl = feeds.get(i);
             newCB.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
                 @Override
                 public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                     if (isChecked) {
-                        prefLinks.add(feeds.get(index));
+                        urls.add(feeds.get(index));
                     } else {
-                        prefLinks.remove(feeds.get(index));
+                        urls.remove(feeds.get(index));
                     }
                 }
             });
@@ -322,8 +321,8 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             newLayout.addView(newCB);
             mainContainer.addView(newLayout);
 
-            titleExecutor.execute(() -> {
-                String title = fetchFeedTitle(feeds.get(i));
+            backgroundExecutor.execute(() -> {
+                String title = fetchFeedTitle(feedUrl);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) {
                         return;
@@ -335,47 +334,38 @@ public class ChangeRSSFeeds extends AppCompatActivity {
         });
         }
     }
-    public void supabaseFeeds(LinearLayout mainContainer){
+    public void supabaseFeeds(LinearLayout mainContainer, List<String> selectedUrls){
         Log.e("SUPABASE", "about to start thread");
-        new Thread(() -> {
+        backgroundExecutor.execute(() -> {
             List<String> names = new ArrayList<>();
             List<Bitmap> images = new ArrayList<>();
             List<String> links = new ArrayList<>();
             String url = "https://zganowuduwhsgxdhlxcl.supabase.co/rest/v1/RSSFeeds";
             String key = "sb_publishable_vSfZh1SKFxeBtuTdmErOSQ_hI7Ml1rU";
-            OkHttpClient client = new OkHttpClient.Builder()
-                    .connectTimeout(5, TimeUnit.SECONDS)
-                    .readTimeout(5, TimeUnit.SECONDS)
-                    .build();
+
 
             Request request = new Request.Builder().url(url).addHeader("apikey", key).addHeader("Authorization", "Bearer " + key).build();
 
             try (Response response = client.newCall(request).execute()) {
-                String responseString = "";
-                if (response.body() != null) {
-                    responseString = response.body().string();
-                    Log.e("SUPABASE", "code=" + response.code() + " body=" + responseString);
-                }else{
-                    Log.e("SUPABASE_FAIL", "code=" + response.code() + " body=" + responseString);
+                if (!response.isSuccessful() || response.body() == null) {
+                    Log.e("SUPABASE FAIL", "code=" + response.code());
+                    return;
                 }
 
+                String responseString = response.body().string();
                 JSONArray jsonArray = new JSONArray(responseString);
 
                 // Loop through each row
-                for (int i = 0; i < jsonArray.length(); i++) {//Get the name for each site for the checkbox names
+                for (int i = 0; i < jsonArray.length(); i++) {
                     JSONObject row = jsonArray.getJSONObject(i);
-                    if (!row.getString("name").isEmpty()) {
-                        String feedName = row.getString("name");
-                        names.add(feedName);
-                        String link = row.getString("link");
-                        links.add(link);
+                    String name = row.optString("name", "");
+                    String link = row.optString("link", "");
+                    if (name.isEmpty() || link.isEmpty()) {
+                        continue;
                     }
-                }
-
-                for (int i = 0; i < jsonArray.length(); i++) {//Get the logo for each Site for the CheckBox Names
-                    JSONObject row = jsonArray.getJSONObject(i);
-                    if (!row.getString("logoName").isEmpty()) {
-                        String logoName = row.getString("logoName");
+                    Bitmap logo = null;
+                    String logoName = row.optString("logoName", "");
+                    if (!logoName.isEmpty()) {
                         String imageUrl = "https://zganowuduwhsgxdhlxcl.supabase.co/storage/v1/object/public/FeedImages/" + logoName;
                         Request imageNameRequest = new Request.Builder().url(imageUrl).addHeader("apikey", key).addHeader("Authorization", "Bearer " + key).build();
 
@@ -389,16 +379,22 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                             e.printStackTrace();
                         }
                     }
+                    names.add(name);
+                    links.add(link);
+                    images.add(logo);   // always added, even if null, so the lists stay the same length
                 }
-            } catch (IOException e) {
-                Log.i("IOException", "code=" + e);
-                throw new RuntimeException(e);
-            } catch (JSONException e) {
-                Log.i("JSONException", "code=" + e);
-                throw new RuntimeException(e);
+            } catch (IOException | JSONException e) {
+                Log.e("SUPABASE", "Failed to load feeds", e);
+                return;
             }
-            if (names != null) {
+            if (!names.isEmpty()) {
+                if (Thread.currentThread().isInterrupted()){
+                    return; 
+                }
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()){
+                        return;
+                    }
                     // LinearLayout mainContainer = findViewById(R.id.LLMain);
                     for (int i = 0; i < names.size(); i++) {
                         Log.i("LOG", "Making Checkboxes");
@@ -418,6 +414,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                                 }
                             }
                         });
+                        newCB.setChecked(selectedUrls.contains(link));
 
                         ImageView newLogo = new ImageView(ChangeRSSFeeds.this);
                         newLogo.setImageBitmap(images.get(i));
@@ -431,7 +428,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                         mainContainer.addView(newLayout);
                     }
                 });
-            }}).start();
+            }});
     }
 
 }
