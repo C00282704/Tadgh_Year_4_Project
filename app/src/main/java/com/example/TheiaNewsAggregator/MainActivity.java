@@ -39,8 +39,17 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import android.widget.ProgressBar;
+import com.bumptech.glide.Glide;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final OkHttpClient CLIENT = new OkHttpClient.Builder().followRedirects(true).build();
+    private ProgressBar loadingSpinner;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -87,63 +96,66 @@ public class MainActivity extends AppCompatActivity {
         loadingSpinner.setVisibility(View.VISIBLE);
 
         List<String> finalUrls = urls;
-        new Thread(() -> {
-            try {
-                for (int i = 0; i < finalUrls.size(); i++) {
-                    //These pull all of the Links, titles and thumbnails in the given RSS Feed.
-                    String url = finalUrls.get(i);
-                    Log.i("URLOG", finalUrls.get(i));
+        loadingSpinner = findViewById(R.id.loadingSpinner);
+        loadingSpinner.setVisibility(View.VISIBLE);
 
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        AtomicInteger remaining = new AtomicInteger(urls.size());
+
+        for (String url : urls) {
+            executor.execute(() -> {
+                try {
                     List<RssArticle> articles = getFeedDetails(url);
-                    if (articles == null || articles.isEmpty()){
-                        continue;
+                    if (articles != null && !articles.isEmpty()) {
+                        runOnUiThread(() -> addArticles(articles));
                     }
-
-                    runOnUiThread(() -> {
-                        LinearLayout mainContainer = findViewById(R.id.LL1);
-                        for (int i2 = 0; i2 < articles.size(); i2++) {
-                            RssArticle article = articles.get(i2);
-                            LinearLayout listMain = new LinearLayout(MainActivity.this);
-                            listMain.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-                            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(205,350);
-                            TextView tv1 = new TextView(MainActivity.this);
-                            tv1.setText(article.title);
-                            tv1.setLayoutParams(titleLp);
-
-                            LinearLayout.LayoutParams imageLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,350);
-                            ImageView iv1 = new ImageView(MainActivity.this);
-                            iv1.setImageBitmap(article.image);
-                            iv1.setLayoutParams(imageLp);
-
-                            String link = article.link;
-                            Log.i("LINKS", link);
-                            listMain.setOnClickListener(v -> {
-                                Intent intent = new Intent(MainActivity.this, Article_Display.class);
-                                intent.putExtra("uri", link);
-                                intent.putExtra("title", article.title);
-                                startActivity(intent);
-                            });
-
-                            listMain.addView(tv1);
-                            listMain.addView(iv1);
-                            mainContainer.addView(listMain);
-                        }
-                    });
-
+                } catch (Exception e) {
+                    Log.e("FeedLoad", "Failed: " + url, e);
+                } finally {
+                    if (remaining.decrementAndGet() == 0) {
+                        runOnUiThread(() -> loadingSpinner.setVisibility(View.GONE));
+                    }
                 }
-            } catch (IOException e) {
-                Log.e("IOException:", Objects.requireNonNull(e.getMessage()));
-            } finally {                                                      // NEW
-                runOnUiThread(() -> loadingSpinner.setVisibility(View.GONE)); // NEW
+            });
+        }
+        executor.shutdown();
+    }
+    private void addArticles(List<RssArticle> articles) {
+        if (isDestroyed()) return; // user left the screen before loading finished
+        loadingSpinner.setVisibility(View.GONE); // hide as soon as anything shows
+
+        LinearLayout mainContainer = findViewById(R.id.LL1);
+        for (RssArticle article : articles) {
+            LinearLayout listMain = new LinearLayout(this);
+            listMain.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            TextView tv1 = new TextView(this);
+            tv1.setText(article.title);
+            tv1.setLayoutParams(new LinearLayout.LayoutParams(205, 350));
+
+            ImageView iv1 = new ImageView(this);
+            iv1.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 350));
+            if (article.image != null) {
+                Glide.with(this).load(article.image).into(iv1);
             }
-        }).start();
+
+            listMain.setOnClickListener(v -> {
+                Intent intent = new Intent(this, Article_Display.class);
+                intent.putExtra("uri", article.link);
+                intent.putExtra("title", article.title);
+                startActivity(intent);
+            });
+
+            listMain.addView(tv1);
+            listMain.addView(iv1);
+            mainContainer.addView(listMain);
+        }
     }
 
     public static List<RssArticle> getFeedDetails(String feedUrl) throws IOException {
         try {
-            OkHttpClient client = new OkHttpClient.Builder().followRedirects(true).build();
-
             Request request = new Request.Builder().url(feedUrl).header("User-Agent", "RssFeedParser2/1.0").build();
             String valResponse;
             try (Response response = client.newCall(request).execute()) {
@@ -202,34 +214,23 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-    private static Bitmap findImage(String block) {
-        Pattern IMG_PATTERN_1 = Pattern.compile("<media:(?:content|thumbnail)[^>]+url=[\"'](.*?)[\"']", Pattern.CASE_INSENSITIVE);
-        Pattern IMG_PATTERN_2 = Pattern.compile("<enclosure[^>]+url=[\"'](.*?)[\"'][^>]+type=[\"']image/", Pattern.CASE_INSENSITIVE);
-        Pattern IMG_PATTERN_3 = Pattern.compile("<img[^>]+src=[\"'](.*?)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMG_PATTERN_1 = Pattern.compile("<media:(?:content|thumbnail)[^>]+url=[\"'](.*?)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMG_PATTERN_2 = Pattern.compile("<enclosure[^>]+url=[\"'](.*?)[\"'][^>]+type=[\"']image/", Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMG_PATTERN_3 = Pattern.compile("<img[^>]+src=[\"'](.*?)[\"']", Pattern.CASE_INSENSITIVE);
 
-        Bitmap bmp = tryLoadImage(findString(IMG_PATTERN_1, block));
-        if (bmp != null) return bmp;
-
-        bmp = tryLoadImage(findString(IMG_PATTERN_2, block));
-        if (bmp != null) return bmp;
-
-        return tryLoadImage(findString(IMG_PATTERN_3, block));
+    private static String findImageUrl(String block) {
+        for (Pattern p : new Pattern[]{IMG_PATTERN_1, IMG_PATTERN_2, IMG_PATTERN_3}) {
+            String url = findString(p, block);
+            if (url != null && !url.contains("none-800.jpg") && !url.contains("/none-")) {
+                return url;
+            }
+        }
+        return null;
     }
+
     public static class RssArticle {
         public String title;
         public String link;
-        public Bitmap image;
-    }
-    private static Bitmap tryLoadImage(String url) {
-        if(url == null || url.contains("none-800.jpg") || url.contains("/none-")){
-            return null;
-        }
-        try {
-            URL imgUrl = new URL(url);
-            return BitmapFactory.decodeStream(imgUrl.openStream());
-        } catch (IOException e) {
-            Log.w("ImageLoad", "Failed to load image: " + url);
-            return null;
-        }
+        public String imageUrl;
     }
 }
