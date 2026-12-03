@@ -162,14 +162,17 @@ public class Article_Display extends AppCompatActivity {
         Gson gson = new Gson();
 
         favorited.setOnClickListener(new View.OnClickListener() {
-            String jsonString = prefs.getString("Playlists", null);
-            List<Playlist> playlists = freshJson != null
-            ? gson.fromJson(freshJson, new TypeToken<List<Playlist>>() {}.getType())
-            : new ArrayList<Playlist>();
-
             @Override
             public void onClick(View view) {
-                if (playlists.isEmpty()) {
+                String freshJson = prefs.getString("Playlists", null);
+                List<Playlist> playlists;
+                if (freshJson != null) {
+                    playlists = gson.fromJson(freshJson, new TypeToken<List<Playlist>>() {}.getType());
+                } else {
+                    playlists = new ArrayList<Playlist>();
+                }
+
+            if (playlists.isEmpty()) {
                     Toast.makeText(view.getContext(), "No playlists available", Toast.LENGTH_SHORT).show();
                     return;
                 }
