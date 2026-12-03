@@ -88,6 +88,8 @@ public class PlaylistDisplay extends AppCompatActivity {
             startActivity(new Intent(PlaylistDisplay.this, MainPlaylists.class));
             finish();
         }else{
+            TextView header = findViewById(R.id.header);
+            header.setText(playlist.name);
             LinearLayout mainContainer = findViewById(R.id.LL1);
             View scroll = findViewById(R.id.MainScroll);
             final Playlist currentPlaylist = playlist;
