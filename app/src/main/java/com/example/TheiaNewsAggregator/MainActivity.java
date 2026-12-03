@@ -16,6 +16,11 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.ProgressBar;
+import android.app.AlertDialog;
+import android.view.Gravity;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -132,25 +137,91 @@ public class MainActivity extends AppCompatActivity {
             tv1.setText(article.title);
             tv1.setLayoutParams(new LinearLayout.LayoutParams(205, 350));
 
+            FrameLayout imageHolder = new FrameLayout(this);
+            imageHolder.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 350));
+
             ImageView iv1 = new ImageView(this);
-            iv1.setLayoutParams(new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 350));
+            iv1.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             if (article.image != null) {
                 Glide.with(this).load(article.image).into(iv1);
             }
 
-            listMain.setOnClickListener(v -> {
-                Intent intent = new Intent(this, Article_Display.class);
-                intent.putExtra("uri", article.link);
-                intent.putExtra("title", article.title);
-                startActivity(intent);
-            });
+            ImageButton favBtn = new ImageButton(this);
+            favBtn.setImageResource(android.R.drawable.btn_star_big_off);
+            favBtn.setBackground(null);
+            favBtn.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            FrameLayout.LayoutParams favParams = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.BOTTOM | Gravity.END);
+            favParams.setMargins(dp(6), dp(6), dp(6), dp(6));
+            favBtn.setLayoutParams(favParams);
+            favBtn.setOnClickListener(v -> showSaveToPlaylistDialog(article.title, article.link));
+
+            imageHolder.addView(iv1);
+            imageHolder.addView(favBtn);
 
             listMain.addView(tv1);
             listMain.addView(iv1);
             mainContainer.addView(listMain);
         }
     }
+    private void showSaveToPlaylistDialog(String title, String link) {
+    SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
+    Gson gson = new Gson();
+
+    // Re-read every time so it stays in sync with changes made in other screens
+    String json = prefs.getString("Playlists", null);
+    List<Playlist> playlists = null;
+    if (json != null) {
+        playlists = gson.fromJson(json, new TypeToken<List<Playlist>>() {}.getType());
+    }
+    if (playlists == null || playlists.isEmpty()) {
+        Toast.makeText(this, "No playlists available", Toast.LENGTH_SHORT).show();
+        return;
+    }
+
+    CharSequence[] names = new CharSequence[playlists.size()];
+    for (int i = 0; i < playlists.size(); i++) {
+        names[i] = playlists.get(i).name;
+    }
+
+    final List<Playlist> finalPlaylists = playlists;
+    final int[] selected = {-1};
+
+    new AlertDialog.Builder(this)
+            .setTitle("Save to Playlist")
+            .setSingleChoiceItems(names, -1, (d, which) -> selected[0] = which)
+            .setPositiveButton("Save", (d, which) -> {
+                if (selected[0] == -1) {
+                    Toast.makeText(this, "Please select a Playlist", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                EditText input = new EditText(this);
+                input.setText(title);
+
+                new AlertDialog.Builder(this)
+                        .setTitle("Change Article Name?")
+                        .setView(input)
+                        .setPositiveButton("Yes", (d2, w2) -> saveToPlaylist(
+                                prefs, gson, finalPlaylists, selected[0],
+                                input.getText().toString(), link))
+                        .setNegativeButton("No", (d2, w2) -> saveToPlaylist(
+                                prefs, gson, finalPlaylists, selected[0], title, link))
+                        .show();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+}
+
+private void saveToPlaylist(SharedPreferences prefs, Gson gson, List<Playlist> playlists,
+                            int index, String name, String link) {
+    Playlist target = playlists.get(index);
+    target.addArticle(new Article(name, link));
+    prefs.edit().putString("Playlists", gson.toJson(playlists)).apply();
+    Toast.makeText(this, "Saved to " + target.name, Toast.LENGTH_SHORT).show();
+}
+
+private int dp(int value) {
+    return Math.round(value * getResources().getDisplayMetrics().density);
+}
 
     public static List<RssArticle> getFeedDetails(String feedUrl) throws IOException {
         try {
