@@ -218,7 +218,7 @@ public class MainActivity extends AppCompatActivity {
     private static final Pattern IMG_PATTERN_2 = Pattern.compile("<enclosure[^>]+url=[\"'](.*?)[\"'][^>]+type=[\"']image/", Pattern.CASE_INSENSITIVE);
     private static final Pattern IMG_PATTERN_3 = Pattern.compile("<img[^>]+src=[\"'](.*?)[\"']", Pattern.CASE_INSENSITIVE);
 
-    private static String findImageUrl(String block) {
+    private static String findImage(String block) {
         for (Pattern p : new Pattern[]{IMG_PATTERN_1, IMG_PATTERN_2, IMG_PATTERN_3}) {
             String url = findString(p, block);
             if (url != null && !url.contains("none-800.jpg") && !url.contains("/none-")) {
