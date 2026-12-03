@@ -147,10 +147,12 @@ public class MainActivity extends AppCompatActivity {
             }
 
             ImageButton favBtn = new ImageButton(this);
-            favBtn.setImageResource(android.R.drawable.btn_star_big_off);
-            favBtn.setBackground(null);
-            favBtn.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            FrameLayout.LayoutParams favParams = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.BOTTOM | Gravity.END);
+            favBtn.setImageResource(android.R.drawable.star_big_on);
+            favBtn.setRotationY(-180f); // matches android:rotationY="-180" in your layout
+            FrameLayout.LayoutParams favParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM | Gravity.END);
             favParams.setMargins(dp(6), dp(6), dp(6), dp(6));
             favBtn.setLayoutParams(favParams);
             favBtn.setOnClickListener(v -> showSaveToPlaylistDialog(article.title, article.link));
