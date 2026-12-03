@@ -92,8 +92,6 @@ public class MainActivity extends AppCompatActivity {
             urls.add("https://www.rte.ie/feeds/rss/?index=/news/");
 
         }
-        ProgressBar loadingSpinner = findViewById(R.id.loadingSpinner);
-        loadingSpinner.setVisibility(View.VISIBLE);
 
         List<String> finalUrls = urls;
         loadingSpinner = findViewById(R.id.loadingSpinner);
