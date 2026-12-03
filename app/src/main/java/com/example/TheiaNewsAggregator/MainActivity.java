@@ -158,8 +158,15 @@ public class MainActivity extends AppCompatActivity {
             imageHolder.addView(iv1);
             imageHolder.addView(favBtn);
 
+            listMain.setOnClickListener(v -> {
+                Intent intent = new Intent(this, Article_Display.class);
+                intent.putExtra("uri", article.link);
+                intent.putExtra("title", article.title);
+                startActivity(intent);
+            });
+
             listMain.addView(tv1);
-            listMain.addView(iv1);
+            listMain.addView(imageHolder);
             mainContainer.addView(listMain);
         }
     }
