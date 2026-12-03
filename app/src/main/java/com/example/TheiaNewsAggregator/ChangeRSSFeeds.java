@@ -111,8 +111,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
 
             if(urls == null || urls.isEmpty()){
                 urls = new ArrayList<>();
-                urls.add("https://www.rte.ie/feeds/rss/?index=/news/");
-
+                urls.add("https://www.rte.ie/feeds/rss/?index=/news");
                 urls.add("https://www.derryjournal.com/rss");
                 urls.add("https://www.irishtimes.com/cmlink/news-1.1319192");
                 urls.add("https://www.independent.ie/breaking-news/irish-news/?service=Rss");
