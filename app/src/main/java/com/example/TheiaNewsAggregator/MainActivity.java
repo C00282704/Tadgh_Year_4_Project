@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final OkHttpClient CLIENT = new OkHttpClient.Builder().followRedirects(true).build();
+    private static final OkHttpClient client = new OkHttpClient.Builder().followRedirects(true).build();
     private ProgressBar loadingSpinner;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -231,6 +231,6 @@ public class MainActivity extends AppCompatActivity {
     public static class RssArticle {
         public String title;
         public String link;
-        public String imageUrl;
+        public String image;
     }
 }
