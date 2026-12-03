@@ -1,3 +1,7 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Displays all articles within a given playlist that were saved by the user
+
 package com.example.TheiaNewsAggregator;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -98,7 +102,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                     case DragEvent.ACTION_DRAG_STARTED:
                         return true;
 
-                    case DragEvent.ACTION_DRAG_ENTERED:
+                    case DragEvent.ACTION_DRAG_ENTERED: // Move the dragged row into the hovered row's slot so the list reorders itself live.
                         if (draggedRow != null && row != draggedRow) {
                             int slot = mainContainer.indexOfChild(row);
                             mainContainer.removeView(draggedRow);
@@ -106,7 +110,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                         }
                         return true;
 
-                    case DragEvent.ACTION_DRAG_LOCATION: {
+                    case DragEvent.ACTION_DRAG_LOCATION: { // Auto-scrolls when dragging near the top or bottom of the screen.
                         float y = row.getTop() - scroll.getScrollY() + event.getY();
                         int edge = scroll.getHeight() / 6;
                         if (y < edge) {
@@ -117,7 +121,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                         return true;
                     }
 
-                    case DragEvent.ACTION_DRAG_ENDED:
+                    case DragEvent.ACTION_DRAG_ENDED: // Rebuild the article order from the row tags and save it.
                         if (draggedRow != null) {
                             draggedRow.setAlpha(1f); 
                             draggedRow = null;
@@ -152,9 +156,9 @@ public class PlaylistDisplay extends AppCompatActivity {
                 String link = article.link;
                 LinearLayout listMain = new LinearLayout(PlaylistDisplay.this);
                 listMain.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-                listMain.setTag(article);
+                listMain.setTag(article); // Links each row to its Article so the new order can be read back after a drag.
                 listMain.setOnDragListener(dragListener);
-                listMain.setOnLongClickListener(lMVar -> {
+                listMain.setOnLongClickListener(lMVar -> { // The original row is hidden while its drag shadow is shown.
                     draggedRow = lMVar;
                     lMVar.startDragAndDrop(null, new View.DragShadowBuilder(lMVar), null, 0);
                     lMVar.setAlpha(0f); 
@@ -207,7 +211,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                                 .show();
                             return true;
                         } else if (itemId == R.id.delete) {
-                            new AlertDialog.Builder(v.getContext()) //make sure user wants to delete playlist
+                            new AlertDialog.Builder(v.getContext())
                                 .setTitle("Delete "+article.name+"?")
                                 .setPositiveButton("Yes", (dialog, which) -> {
                                         finalPlaylist.list.remove(article);

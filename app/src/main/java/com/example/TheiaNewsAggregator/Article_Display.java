@@ -1,3 +1,7 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Shows an article in a WebView and can read it aloud with Text-To-Speech.
+
 package com.example.TheiaNewsAggregator;
 import static com.example.TheiaNewsAggregator.R.id.textToSpeechButton;
 import static java.util.Locale.ENGLISH;
@@ -35,7 +39,7 @@ import java.util.List;
 public class Article_Display extends AppCompatActivity {
 
     TextToSpeech tts;
-    boolean ttsPressed = false;
+    boolean ttsPressed = false; //tracks whether the play tts button has been pressed
     ImageButton ttsButton;
     ImageButton favorited;
     TextView contentView;
@@ -46,9 +50,11 @@ public class Article_Display extends AppCompatActivity {
     String uri;
     String title;
     String playlistName;
-    int articleIndex;
-    boolean contentReady = false;
-    boolean pendingSpeak = false; 
+    int articleIndex; //holds the articles position in its playlist
+    boolean contentReady = false; //Tracks whether the content is ready to be displayed
+    boolean pendingSpeak = false; //tracks whether the tts is should speak but text isn't displayed yet
+
+    // The below javascript pulls readable text out of the article
 
     private static final String EXTRACT_JS =
     "(function () {" +
@@ -95,6 +101,8 @@ public class Article_Display extends AppCompatActivity {
             thread1.interrupt();
         }
     }
+
+    //This makes sure the playlist the article is in is up to date
     @Override
     protected void onRestart() {
         super.onRestart();
@@ -127,6 +135,7 @@ public class Article_Display extends AppCompatActivity {
                 }
             }
         });
+        // Since only the final chunk means the article is finished this checks for that
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override
             public void onDone(String s) {
@@ -227,6 +236,9 @@ public class Article_Display extends AppCompatActivity {
             }
         });
 
+        // Lets the page's JavaScript pass text back to Java. 
+        // It's called off the UI thread, so post() is used to update the TextView. 
+        // If pendingSpeak is true, start speaking now.
         class MyJavaScriptInterface {
             public MyJavaScriptInterface(TextView aContentView) {
                 contentView = aContentView;
@@ -253,6 +265,7 @@ public class Article_Display extends AppCompatActivity {
         article.getSettings().setJavaScriptEnabled(true);
         article.addJavascriptInterface(new MyJavaScriptInterface(contentView), "INTERFACE");
         article.setWebViewClient(new WebViewClient() {
+            // Runs the extraction only once the page has fully loaded.
            @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(EXTRACT_JS, null);
@@ -285,8 +298,11 @@ public class Article_Display extends AppCompatActivity {
         thread1.start();
     }
 
+    // When an article finishes, remove it from the playlist and start the next one. 
     private void onArticleFinished() {
-        if (!ttsPressed) return;          // user pressed stop
+        if (!ttsPressed){   // incase user pressed stop, stops the article being removed
+            return;          
+        }
         if (removeCurrentArticle()) {
             articleIndex--;
         }
@@ -329,6 +345,8 @@ public class Article_Display extends AppCompatActivity {
         }
         return null;
     }
+
+    // Checks the URI matches before removing, in case the playlist changed while this screen was open.
     private boolean removeCurrentArticle() {
         if (playlistName == null || articleIndex < 0) {
             return false;

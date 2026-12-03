@@ -1,3 +1,6 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Displays all articles from all RSS Feeds the user is subscribed to
 package com.example.TheiaNewsAggregator;
 
 import android.annotation.SuppressLint;
@@ -88,9 +91,10 @@ public class MainActivity extends AppCompatActivity {
         String jsonString = prefs.getString("feedUrls", null);
         List<String> urls = gson.fromJson(jsonString, new TypeToken<List<String>>() {}.getType());
 
+        // defaults back to RTÉ News on first opening of app or no feeds selected.
         if (urls == null || urls.isEmpty()) {
             List<String> list = new ArrayList<>();
-            list.add("https://www.rte.ie/feeds/rss/?index=/news/");
+            list.add("https://www.rte.ie/feeds/rss/?index=/news/"); 
             String json = gson.toJson(list);
             prefs.edit().putString("feedUrls", json).apply();
             urls = new ArrayList<>();

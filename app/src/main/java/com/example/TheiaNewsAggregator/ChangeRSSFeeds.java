@@ -1,3 +1,7 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Allows the user to change what feeds the app draws articles from to display on the main screen
+
 package com.example.TheiaNewsAggregator;
 
 import android.content.Context;
@@ -60,7 +64,7 @@ import org.jsoup.nodes.Document;
 
 public class ChangeRSSFeeds extends AppCompatActivity {
 
-    Set<String> prefLinks = new LinkedHashSet<>();
+    Set<String> prefLinks = new LinkedHashSet<>(); // Currently ticked feeds. LinkedHashSet avoids duplicates and keeps order.
 
     private final ExecutorService backgroundExecutor = Executors.newFixedThreadPool(4);
     private static final OkHttpClient client = new OkHttpClient.Builder()
@@ -81,6 +85,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
         
         LinearLayout mainContainer = findViewById(R.id.LLMain);
     
+        //What this file is to do:
         //Get the amount of rows
         //Get the name for each Site for the CheckBox Names
         //Get for CBS, add on click that adds them to array
@@ -107,7 +112,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
 
         SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
         Gson gson = new Gson();
-        String jsonString = prefs.getString("RSSFeeds", null);
+        String jsonString = prefs.getString("RSSFeeds", null); // "RSSFeeds" = every feed the user has added.
         List<String> urls = new ArrayList<>();
         try{
             urls = gson.fromJson(jsonString, new TypeToken<List<String>>() {}.getType());
@@ -123,10 +128,10 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             prefs.edit().putString("RSSFeeds", json).apply();
         }
         /////////////////////////////////////////////////////
-        //Create check boxes from below using urls
+        //Create check boxes below, using urls
         /////////////////////////////////////////////////////
 
-        String newJString = prefs.getString("feedUrls", null);
+        String newJString = prefs.getString("feedUrls", null); //"feedUrls" = only the ticked feeds;
         List<String> selUrls;
         if (newJString != null) {
             try{
@@ -203,25 +208,26 @@ public class ChangeRSSFeeds extends AppCompatActivity {
     }
 
     private String getFeedDisplayName(String feedUrl) {
-        String feedTitle = fetchFeedTitle(feedUrl);
+        String feedTitle = fetchFeedTitle(feedUrl); //Check RSS for site name
         if (feedTitle != null){
             return feedTitle;
         }
 
-        String siteName = getOgSiteName(feedUrl);
+        String siteName = getOgSiteName(feedUrl); //Checks Feeds origin site for site name.
         if (siteName != null){
             return siteName;
         }
 
         HttpUrl url = HttpUrl.parse(feedUrl);
 
+        //Further fallbacks is the first 2 fail.
         if(url == null){
             return feedUrl;
         }else{
             if (url.topPrivateDomain() != null){
-                return url.topPrivateDomain();
+                return url.topPrivateDomain(); //Gets the domain for fallback name.
             }else{
-                return url.host();
+                return url.host();//gets the host for the fallback name.
             }
         }
     }
@@ -280,9 +286,9 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 String tag = parser.getName();
                 int depth = parser.getDepth();
 
-                // The outermost tag tells us what kind of document this is
+                // Rejects non-RSS/Atom docs by checking the root tag. 
                 if (depth == 1 && !tag.equals("rss") && !tag.equals("feed") && !tag.equals("RDF")) {
-                    return null; // not RSS or Atom, e.g. an ordinary web page
+                    return null;
                 }
 
                 if (tag.equals("channel") || tag.equals("feed")) {
