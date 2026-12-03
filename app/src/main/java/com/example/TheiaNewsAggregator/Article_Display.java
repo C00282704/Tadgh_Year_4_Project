@@ -132,20 +132,16 @@ public class Article_Display extends AppCompatActivity {
             public void onDone(String s) {
                 if (runTTS.LAST_ID.equals(s)) {
                     runOnUiThread(() -> {
-                        if (!ttsPressed) {
-                            return;   // User stopped playback, so don't remove anything
-                        }
-                        if (removeCurrentArticle()) {
-                            articleIndex--;
-                        }
-                        playNextArticle();
+                        onArticleFinished();
                     });
                 }
             }
 
             @Override
             public void onError(String s) {
-
+                runOnUiThread(() -> {
+                        onArticleFinished();
+                    });
             }
 
             @Override
@@ -287,6 +283,14 @@ public class Article_Display extends AppCompatActivity {
     private void speak() {
         thread1 = new Thread(new runTTS(contentView.getText().toString(), tts));
         thread1.start();
+    }
+
+    private void onArticleFinished() {
+        if (!ttsPressed) return;          // user pressed stop
+        if (removeCurrentArticle()) {
+            articleIndex--;
+        }
+        playNextArticle();
     }
 
     private void playNextArticle() {
