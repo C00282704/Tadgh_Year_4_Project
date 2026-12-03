@@ -95,6 +95,11 @@ public class Article_Display extends AppCompatActivity {
             thread1.interrupt();
         }
     }
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        recreate();   // reloads from SharedPreferences
+    }
 
 
     @Override
@@ -126,7 +131,15 @@ public class Article_Display extends AppCompatActivity {
             @Override
             public void onDone(String s) {
                 if (runTTS.LAST_ID.equals(s)) {
-                    runOnUiThread(() -> playNextArticle());
+                    runOnUiThread(() -> {
+                        if (!ttsPressed) {
+                            return;   // User stopped playback, so don't remove anything
+                        }
+                        if (removeCurrentArticle()) {
+                            articleIndex--;
+                        }
+                        playNextArticle();
+                    });
                 }
             }
 
@@ -148,15 +161,12 @@ public class Article_Display extends AppCompatActivity {
         SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
         Gson gson = new Gson();
 
-        String jsonString = prefs.getString("Playlists", null);
-        List<Playlist> playlists;
-        if (jsonString != null) {
-            playlists = gson.fromJson(jsonString, new TypeToken<List<Playlist>>() {}.getType());
-        } else {
-            playlists = new ArrayList<Playlist>();
-        }
-
         favorited.setOnClickListener(new View.OnClickListener() {
+            String jsonString = prefs.getString("Playlists", null);
+            List<Playlist> playlists = freshJson != null
+            ? gson.fromJson(freshJson, new TypeToken<List<Playlist>>() {}.getType())
+            : new ArrayList<Playlist>();
+
             @Override
             public void onClick(View view) {
                 if (playlists.isEmpty()) {
@@ -311,5 +321,28 @@ public class Article_Display extends AppCompatActivity {
             }
         }
         return null;
+    }
+    private boolean removeCurrentArticle() {
+        if (playlistName == null || articleIndex < 0) {
+            return false;
+        }
+        SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
+        Gson gson = new Gson();
+        String json = prefs.getString("Playlists", null);
+        List<Playlist> lists = gson.fromJson(json, new TypeToken<List<Playlist>>() {}.getType());
+        if (lists == null) {
+            return false;
+        }
+        for (Playlist p : lists) {
+            if (playlistName.equals(p.name)) {
+                if (articleIndex < p.list.size() && uri.equals(p.list.get(articleIndex).link)) {
+                    p.list.remove(articleIndex);
+                    prefs.edit().putString("Playlists", gson.toJson(lists)).apply();
+                    return true;
+                }
+                return false;
+            }
+        }
+        return false;
     }
 }

@@ -137,11 +137,15 @@ public class PlaylistDisplay extends AppCompatActivity {
                 String plName = playlist.name;
                 final Playlist finalPlaylist = playlist;
 
-                LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(300,150);
+                LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 TextView tv1 = new TextView(PlaylistDisplay.this);
                 tv1.setText(article.name);
                 tv1.setLayoutParams(titleLp);
-                tv1.setTextSize(30);
+                tv1.setTextSize(20);
+                tv1.setMaxLines(2);                                    // only allows 2 lines
+                tv1.setEllipsize(android.text.TextUtils.TruncateAt.END); // adds "…" when title is cut off
+                tv1.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                tv1.setPadding(16, 16, 16, 16);
 
                 String link = article.link;
                 LinearLayout listMain = new LinearLayout(PlaylistDisplay.this);
@@ -164,9 +168,10 @@ public class PlaylistDisplay extends AppCompatActivity {
 
                 Button editButton = new Button(PlaylistDisplay.this);
                 editButton.setText(getResources().getString(R.string.Edit));
-                LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(300, 150);
+                LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                editLp.gravity = android.view.Gravity.CENTER_VERTICAL;
                 editButton.setLayoutParams(editLp);
-                editButton.setTextSize(30);
+                editButton.setTextSize(18);
                 editButton.setOnClickListener(v -> {
                     PopupMenu popupMenu = new PopupMenu(this, v);
                     popupMenu.getMenuInflater().inflate(R.menu.edit_article_btn, popupMenu.getMenu());

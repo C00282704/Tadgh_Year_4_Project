@@ -37,6 +37,8 @@ import okhttp3.Response;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import android.util.Xml;
 import org.xmlpull.v1.XmlPullParser;
@@ -50,9 +52,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import okhttp3.HttpUrl;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+
 public class ChangeRSSFeeds extends AppCompatActivity {
 
-    List<String> prefLinks = new ArrayList<>();
+    Set<String> prefLinks = new LinkedHashSet<>();
 
     private final ExecutorService backgroundExecutor = Executors.newFixedThreadPool(4);
     private static final OkHttpClient client = new OkHttpClient.Builder()
@@ -79,7 +87,6 @@ public class ChangeRSSFeeds extends AppCompatActivity {
         //Add Button apply, that saves chosen rss feed links to preferences for Main to pull
 
         Button applyButton = findViewById(R.id.applyButton);
-        applyButton.setEnabled(false);
         applyButton.setOnClickListener(new View.OnClickListener(){
             public void onClick(View v){
                 SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
@@ -89,7 +96,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 Log.i("FEEDS", json);
                 new AlertDialog.Builder(v.getContext())
                 .setTitle("Feeds updated")
-                .setMessage("Your selected feeds has been updated")
+                .setMessage("Your selected feeds have been updated")
                 .setPositiveButton("OK", (dialog, which) -> {
                     finish();
                 })
@@ -98,107 +105,157 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             }
         });
 
-        // new Thread(() -> {
-            SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
-            Gson gson = new Gson();
-            String jsonString = prefs.getString("RSSFeeds", null);
-            List<String> urls = new ArrayList<>();
+        SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
+        Gson gson = new Gson();
+        String jsonString = prefs.getString("RSSFeeds", null);
+        List<String> urls = new ArrayList<>();
+        try{
+            urls = gson.fromJson(jsonString, new TypeToken<List<String>>() {}.getType());
+        }catch(JsonSyntaxException j){
+            urls = new ArrayList<>();
+        }
+
+        if(urls == null || urls.isEmpty()){
+            urls = new ArrayList<>();
+            urls.add("https://www.rte.ie/feeds/rss/?index=/news");
+            urls.add("https://www.derryjournal.com/rss");
+            urls.add("https://www.irishtimes.com/cmlink/news-1.1319192");
+            urls.add("https://www.independent.ie/irish-news/rss");
+            String json = gson.toJson(urls);
+            prefs.edit().putString("RSSFeeds", json).apply();
+            // for(int i = 0; i < urls.size(); i++){
+            //     addFeedCheckBox(mainContainer, urls.get(i), false);
+            // }
+        }
+        /////////////////////////////////////////////////////
+        //Create check boxes from below using urls
+        /////////////////////////////////////////////////////
+
+        String newJString = prefs.getString("feedUrls", null);
+        List<String> selUrls;
+        if (newJString != null) {
             try{
-                urls = gson.fromJson(jsonString, new TypeToken<List<String>>() {}.getType());
+                selUrls = gson.fromJson(newJString, new TypeToken<List<String>>() {}.getType());
             }catch(JsonSyntaxException j){
-                urls = new ArrayList<>();
-            }
-
-            if(urls == null || urls.isEmpty()){
-                urls = new ArrayList<>();
-                urls.add("https://www.rte.ie/feeds/rss/?index=/news");
-                urls.add("https://www.derryjournal.com/rss");
-                urls.add("https://www.irishtimes.com/cmlink/news-1.1319192");
-                urls.add("https://www.independent.ie/breaking-news/irish-news/?service=Rss");
-                String json = gson.toJson(urls);
-                prefs.edit().putString("RSSFeeds", json).apply();
-                // for(int i = 0; i < urls.size(); i++){
-                //     addFeedCheckBox(mainContainer, urls.get(i), false);
-                // }
-            }
-            /////////////////////////////////////////////////////
-            //Create check boxes from below using urls
-            /////////////////////////////////////////////////////
-
-            String newJString = prefs.getString("feedUrls", null);
-            List<String> selUrls;
-            if (newJString != null) {
-                try{
-                    selUrls = gson.fromJson(newJString, new TypeToken<List<String>>() {}.getType());
-                }catch(JsonSyntaxException j){
-                    selUrls = new ArrayList<String>();
-                }
-            } else {
                 selUrls = new ArrayList<String>();
             }
-            final List<String> selectedUrls = selUrls;
-            supabaseFeeds(mainContainer, selUrls);
+        } else {
+            selUrls = new ArrayList<String>();
+        }
+        final List<String> selectedUrls = selUrls;
+        prefLinks.addAll(selUrls);   // start from whats already saved
+        supabaseFeeds(mainContainer, selUrls);
 
-            final List<String> finalUrls = urls;
-            ImageButton addButton = findViewById(R.id.addFeedButton);
-            addButton.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    EditText input = new EditText(v.getContext());
-                    input.setHint("Enter NEW Feed");
-                    Log.i("LOG", "BUTTON PRESSED");
-                    new AlertDialog.Builder(v.getContext())
-                        .setTitle("New Feed").setView(input)
-                        .setPositiveButton("Add", (dialog, which) -> {
-                                String userText = input.getText().toString().trim();
-                                if (!userText.isEmpty() && isValidUrlSyntax(userText)) {
-                                    String jString = prefs.getString("RSSFeeds", null);
-                                    List<String> feeds;
-                                    if (jString != null) {
-                                        try{
-                                            feeds = gson.fromJson(jString, new TypeToken<List<String>>() {}.getType());
-                                            boolean duplicate = false;
-                                            for(int i=0; i < feeds.size(); i++){
-                                                if (feeds.get(i).equals(userText)) { 
-                                                    duplicate = true; 
-                                                    break; 
-                                                }
+        final List<String> finalUrls = urls;
+        ImageButton addButton = findViewById(R.id.addFeedButton);
+        addButton.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                EditText input = new EditText(v.getContext());
+                input.setHint("Enter NEW Feed");
+                Log.i("LOG", "BUTTON PRESSED");
+                new AlertDialog.Builder(v.getContext())
+                    .setTitle("New Feed").setView(input)
+                    .setPositiveButton("Add", (dialog, which) -> {
+                            String userText = input.getText().toString().trim();
+                            if (!userText.isEmpty() && isValidUrlSyntax(userText)) {
+                                String jString = prefs.getString("RSSFeeds", null);
+                                List<String> feeds;
+                                if (jString != null) {
+                                    try{
+                                        feeds = gson.fromJson(jString, new TypeToken<List<String>>() {}.getType());
+                                        boolean duplicate = false;
+                                        for(int i=0; i < feeds.size(); i++){
+                                            if (feeds.get(i).equals(userText)) { 
+                                                duplicate = true; 
+                                                break; 
                                             }
-                                            if (duplicate) {
-                                                new AlertDialog.Builder(v.getContext())
-                                                    .setTitle("DUPLICATE URL")
-                                                    .setMessage("The URL you entered already exists")
-                                                    .setPositiveButton("OK", null)
-                                                    .show();
-                                            } else {
-                                                feeds.add(userText);
-                                                prefs.edit().putString("RSSFeeds", gson.toJson(feeds)).apply();
-                                                addFeedCheckBox(mainContainer, userText, true);
-                                            }
-                                        }catch(JsonSyntaxException j){
-                                            feeds = new ArrayList<String>();
                                         }
-                                    } else {
+                                        if (duplicate) {
+                                            new AlertDialog.Builder(v.getContext())
+                                                .setTitle("DUPLICATE URL")
+                                                .setMessage("The URL you entered already exists")
+                                                .setPositiveButton("OK", null)
+                                                .show();
+                                        } else {
+                                            feeds.add(userText);
+                                            prefs.edit().putString("RSSFeeds", gson.toJson(feeds)).apply();
+                                            addFeedCheckBox(mainContainer, userText, true);
+                                        }
+                                    }catch(JsonSyntaxException j){
                                         feeds = new ArrayList<String>();
                                     }
-                                }else{
-                                    new AlertDialog.Builder(v.getContext())
-                                    .setTitle("Invalid RSS Feed URL")
-                                    .setMessage("The URL you entered isn't a valid web address.")
-                                    .setPositiveButton("OK", null)
-                                    .show();
+                                } else {
+                                    feeds = new ArrayList<String>();
                                 }
-                            })
-                        .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
-                        .show();
-                }
-            });
+                            }else{
+                                new AlertDialog.Builder(v.getContext())
+                                .setTitle("Invalid RSS Feed URL")
+                                .setMessage("The URL you entered isn't a valid web address.")
+                                .setPositiveButton("OK", null)
+                                .show();
+                            }
+                        })
+                    .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
+                    .show();
+            }
+        });
         createCheckBoxes(mainContainer, finalUrls, prefLinks, selectedUrls);
-        applyButton.setEnabled(true);
     }
     @Override
     protected void onDestroy() {
         super.onDestroy();
         backgroundExecutor.shutdownNow();
+    }
+
+    private String getFeedDisplayName(String feedUrl) {
+        String feedTitle = fetchFeedTitle(feedUrl);
+        if (feedTitle != null){
+            return feedTitle;
+        }
+
+        String siteName = getOgSiteName(feedUrl);
+        if (siteName != null){
+            return siteName;
+        }
+
+        HttpUrl url = HttpUrl.parse(feedUrl);
+
+        if(url == null){
+            return feedUrl;
+        }else{
+            if (url.topPrivateDomain() != null){
+                return url.topPrivateDomain();
+            }else{
+                return url.host();
+            }
+        }
+    }
+
+    private String getOgSiteName(String feedUrl) {
+        HttpUrl url = HttpUrl.parse(feedUrl);
+        if (url == null){
+            return null;
+        }
+        HttpUrl home = url.newBuilder().encodedPath("/").query(null).fragment(null).build();
+
+        Request request = new Request.Builder()
+                .url(home)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android) RSSReader")
+                .build();
+
+        try (Response response = client.newCall(request).execute()) {
+            if (!response.isSuccessful() || response.body() == null){
+                return null;
+            }
+            Document doc = Jsoup.parse(response.body().string(), home.toString());
+            String name = doc.select("meta[property=og:site_name]").attr("content").trim();
+            if(name.isEmpty()){
+                return null;
+            }
+            return name;
+        } catch (IOException | IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private String fetchFeedTitle(String feedUrl) {
@@ -275,12 +332,10 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             }
         });
         cb.setChecked(checked);
-        container.addView(cb, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        container.addView(cb, new LinearLayout.LayoutParams(205, 350));
 
         backgroundExecutor.execute(() -> {
-            String title = fetchFeedTitle(feedUrl);
+            String title = getFeedDisplayName(feedUrl);
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed() && title != null){
                     cb.setText(title);
@@ -288,7 +343,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
             });
         });
     }
-    public  void createCheckBoxes(LinearLayout mainContainer, List<String> feeds, List<String> urls, List<String> selectedUrls){
+    public void createCheckBoxes(LinearLayout mainContainer, List<String> feeds, Set<String> urls, List<String> selectedUrls){
         for (int i = 0; i < feeds.size(); i++) {
             Log.i("LOG", "Check Box Creating");
             //Create button
@@ -301,9 +356,9 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 @Override
                 public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                     if (isChecked) {
-                        urls.add(feeds.get(index));
+                        urls.add(feedUrl);
                     } else {
-                        urls.remove(feeds.get(index));
+                        urls.remove(feedUrl);
                     }
                 }
             });
@@ -314,14 +369,14 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                 }
             }
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(205,350);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(205, 350);
             newCB.setLayoutParams(lp);
 
             newLayout.addView(newCB);
             mainContainer.addView(newLayout);
 
             backgroundExecutor.execute(() -> {
-                String title = fetchFeedTitle(feedUrl);
+                String title = getFeedDisplayName(feedUrl);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) {
                         return;
@@ -369,13 +424,12 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                         Request imageNameRequest = new Request.Builder().url(imageUrl).addHeader("apikey", key).addHeader("Authorization", "Bearer " + key).build();
 
                         try (Response imageResponse = client.newCall(imageNameRequest).execute()) {
-                            if (imageResponse.body() != null) {
+                            if (imageResponse.isSuccessful() && imageResponse.body() != null) {
                                 byte[] imageBytes = imageResponse.body().bytes();
-                                Bitmap bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length);
-                                images.add(bitmap);
+                                logo = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length);
                             }
                         } catch (Exception e) {
-                            e.printStackTrace();
+                            Log.e("SUPABASE", "Failed to load logo: " + logoName, e);
                         }
                     }
                     names.add(name);
@@ -418,7 +472,7 @@ public class ChangeRSSFeeds extends AppCompatActivity {
                         ImageView newLogo = new ImageView(ChangeRSSFeeds.this);
                         newLogo.setImageBitmap(images.get(i));
 
-                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(205,350);
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(205, 350);
                         newCB.setLayoutParams(lp);
                         newLogo.setLayoutParams(lp);
 
