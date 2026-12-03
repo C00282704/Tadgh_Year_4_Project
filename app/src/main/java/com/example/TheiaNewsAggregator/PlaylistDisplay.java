@@ -236,4 +236,9 @@ public class PlaylistDisplay extends AppCompatActivity {
             }
         }
     }
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        recreate();   // rebuild the list from SharedPreferences
+    }
 }

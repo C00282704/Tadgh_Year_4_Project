@@ -15,6 +15,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.ProgressBar;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -82,6 +83,9 @@ public class MainActivity extends AppCompatActivity {
             urls.add("https://www.rte.ie/feeds/rss/?index=/news/");
 
         }
+        ProgressBar loadingSpinner = findViewById(R.id.loadingSpinner);
+        loadingSpinner.setVisibility(View.VISIBLE);
+
         List<String> finalUrls = urls;
         new Thread(() -> {
             try {
@@ -130,6 +134,8 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (IOException e) {
                 Log.e("IOException:", Objects.requireNonNull(e.getMessage()));
+            } finally {                                                      // NEW
+                runOnUiThread(() -> loadingSpinner.setVisibility(View.GONE)); // NEW
             }
         }).start();
     }
