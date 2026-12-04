@@ -13,5 +13,6 @@
     <string name="Exit">Exit</string>
     <string name="AddFeed">Add Feed</string>
     <string name="Edit">Edit</string>
+    <string name="Settings">Settings</string>
 
 </resources>

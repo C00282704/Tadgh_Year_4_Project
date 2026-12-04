@@ -1,3 +1,7 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Shows an article in a WebView and can read it aloud with Text-To-Speech.
+
 package com.example.TheiaNewsAggregator;
 import static com.example.TheiaNewsAggregator.R.id.textToSpeechButton;
 import static java.util.Locale.ENGLISH;
@@ -35,13 +39,23 @@ import java.util.List;
 public class Article_Display extends AppCompatActivity {
 
     TextToSpeech tts;
-    boolean ttsPressed = false;
+    boolean ttsPressed = false; //tracks whether the play tts button has been pressed
     ImageButton ttsButton;
     ImageButton favorited;
     TextView contentView;
     WebView article;
 
     Thread thread1;
+
+    String uri;
+    String title;
+    String playlistName;
+    int articleIndex; //holds the articles position in its playlist
+    boolean contentReady = false; //Tracks whether the content is ready to be displayed
+    boolean pendingSpeak = false; //tracks whether the tts is should speak but text isn't displayed yet
+
+    // The below javascript pulls readable text out of the article
+
     private static final String EXTRACT_JS =
     "(function () {" +
     "  var tags = 'nav,header,footer,aside,figure,button,[role=navigation],[role=banner],[role=contentinfo],[role=complementary]';" +
@@ -88,11 +102,21 @@ public class Article_Display extends AppCompatActivity {
         }
     }
 
+    //This makes sure the playlist the article is in is up to date
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        recreate();   // reloads from SharedPreferences
+    }
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Intent receiverIntent = getIntent();
-        String uri = receiverIntent.getStringExtra("uri");
+        uri = receiverIntent.getStringExtra("uri");
+        title = receiverIntent.getStringExtra("title");
+        playlistName = receiverIntent.getStringExtra("playlist");
+        articleIndex = receiverIntent.getIntExtra("index", -1);
 
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
@@ -111,15 +135,22 @@ public class Article_Display extends AppCompatActivity {
                 }
             }
         });
+        // Since only the final chunk means the article is finished this checks for that
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override
             public void onDone(String s) {
-                
+                if (runTTS.LAST_ID.equals(s)) {
+                    runOnUiThread(() -> {
+                        onArticleFinished();
+                    });
+                }
             }
 
             @Override
             public void onError(String s) {
-
+                runOnUiThread(() -> {
+                        onArticleFinished();
+                    });
             }
 
             @Override
@@ -135,18 +166,18 @@ public class Article_Display extends AppCompatActivity {
         SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
         Gson gson = new Gson();
 
-        String jsonString = prefs.getString("Playlists", null);
-        List<Playlist> playlists;
-        if (jsonString != null) {
-            playlists = gson.fromJson(jsonString, new TypeToken<List<Playlist>>() {}.getType());
-        } else {
-            playlists = new ArrayList<Playlist>();
-        }
-
         favorited.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (playlists.isEmpty()) {
+                String freshJson = prefs.getString("Playlists", null);
+                List<Playlist> playlists;
+                if (freshJson != null) {
+                    playlists = gson.fromJson(freshJson, new TypeToken<List<Playlist>>() {}.getType());
+                } else {
+                    playlists = new ArrayList<Playlist>();
+                }
+
+            if (playlists.isEmpty()) {
                     Toast.makeText(view.getContext(), "No playlists available", Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -171,7 +202,7 @@ public class Article_Display extends AppCompatActivity {
                             }
                             //Lets user change name of article entered into playlist
                             EditText input = new EditText(view.getContext());
-                            input.setHint("Change Article Name");
+                            input.setText(title);
                             String playlistName = playlistArray[selectedIndex[0]].name;
 
                             new AlertDialog.Builder(view.getContext())
@@ -183,18 +214,31 @@ public class Article_Display extends AppCompatActivity {
                                     Log.i("SAVE_CHECK_POS", gson.toJson(playlistArray));;
                                 })
                                 .setNegativeButton("No", (dialog2, selectOpt) -> {
-                                    String name = uri;
+                                    String name = title;
                                     playlistArray[selectedIndex[0]].addArticle(new Article(name, uri));
                                     prefs.edit().putString("Playlists", gson.toJson(playlistArray)).apply();
                                     Log.i("SAVE_CHECK_NEG", gson.toJson(playlistArray));;
                                 })
-                                .show();
+                            .show();
                         })
                         .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
                         .show();
             }
         });
         contentView = (TextView) findViewById(R.id.contentView);
+                
+        ttsButton = findViewById(textToSpeechButton);
+        ttsButton.setOnClickListener(view -> {
+            if (!ttsPressed) {
+                startTTS();
+            } else {
+                stopTTS();
+            }
+        });
+
+        // Lets the page's JavaScript pass text back to Java. 
+        // It's called off the UI thread, so post() is used to update the TextView. 
+        // If pendingSpeak is true, start speaking now.
         class MyJavaScriptInterface {
             public MyJavaScriptInterface(TextView aContentView) {
                 contentView = aContentView;
@@ -206,26 +250,13 @@ public class Article_Display extends AppCompatActivity {
                 contentView.post(new Runnable() {
                     public void run() {
                         contentView.setText(content);
-                            ttsButton = findViewById(textToSpeechButton);
-                            ttsButton.setOnClickListener(new View.OnClickListener(){
-                                @Override
-                                public void onClick(View view) {
-                                    if (ttsPressed == false) {
-                                        ttsButton.setImageResource(android.R.drawable.ic_lock_silent_mode_off);
-                                        ttsPressed = true;
-                                        String text = contentView.getText().toString();
-                                        thread1 = new Thread(new runTTS(text, tts));
-                                        thread1.start();
-
-                                    }
-                                    else {
-                                        ttsButton.setImageResource(android.R.drawable.ic_lock_silent_mode);
-                                        ttsPressed = false;
-                                        thread1.interrupt();
-                                        tts.stop();
-                                    }
-                                }
-                            });
+                        if (!content.isEmpty()) {
+                            contentReady = true;
+                            if (pendingSpeak) {
+                                pendingSpeak = false;
+                                speak();
+                            }
+                        }
                     }
                 });
             }
@@ -234,10 +265,109 @@ public class Article_Display extends AppCompatActivity {
         article.getSettings().setJavaScriptEnabled(true);
         article.addJavascriptInterface(new MyJavaScriptInterface(contentView), "INTERFACE");
         article.setWebViewClient(new WebViewClient() {
+            // Runs the extraction only once the page has fully loaded.
            @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(EXTRACT_JS, null);
             }
         });
+    }
+    
+    private void startTTS() {
+        ttsPressed = true;
+        ttsButton.setImageResource(android.R.drawable.ic_lock_silent_mode_off);
+        if (contentReady) {
+            speak();
+        } else {
+            pendingSpeak = true;
+        }
+    }
+
+    private void stopTTS() {
+        ttsPressed = false;
+        pendingSpeak = false;
+        ttsButton.setImageResource(android.R.drawable.ic_lock_silent_mode);
+        if (thread1 != null) {
+            thread1.interrupt();
+        }
+        tts.stop();
+    }
+
+    private void speak() {
+        thread1 = new Thread(new runTTS(contentView.getText().toString(), tts));
+        thread1.start();
+    }
+
+    // When an article finishes, remove it from the playlist and start the next one. 
+    private void onArticleFinished() {
+        if (!ttsPressed){   // incase user pressed stop, stops the article being removed
+            return;          
+        }
+        if (removeCurrentArticle()) {
+            articleIndex--;
+        }
+        playNextArticle();
+    }
+
+    private void playNextArticle() {
+        if (!ttsPressed) {
+            return;                  
+        }
+        String next = findNextLink();
+        if (next == null) {
+            stopTTS();                
+            return;
+        }
+        articleIndex++;
+        uri = next;
+        contentReady = false;
+        pendingSpeak = true;
+        contentView.setText("");
+        article.loadUrl(uri);
+    }
+
+    private String findNextLink() {
+        if (playlistName == null || articleIndex < 0) {
+            return null;
+        }
+        String json = getSharedPreferences("Prefs", Context.MODE_PRIVATE).getString("Playlists", null);
+        List<Playlist> lists = new Gson().fromJson(json, new TypeToken<List<Playlist>>() {}.getType());
+        if (lists == null) {
+            return null;
+        }
+        for (Playlist p : lists) {
+            if (playlistName.equals(p.name)) {
+                if (articleIndex + 1 < p.list.size()) {
+                    return p.list.get(articleIndex + 1).link;
+                }
+                return null;
+            }
+        }
+        return null;
+    }
+
+    // Checks the URI matches before removing, in case the playlist changed while this screen was open.
+    private boolean removeCurrentArticle() {
+        if (playlistName == null || articleIndex < 0) {
+            return false;
+        }
+        SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);
+        Gson gson = new Gson();
+        String json = prefs.getString("Playlists", null);
+        List<Playlist> lists = gson.fromJson(json, new TypeToken<List<Playlist>>() {}.getType());
+        if (lists == null) {
+            return false;
+        }
+        for (Playlist p : lists) {
+            if (playlistName.equals(p.name)) {
+                if (articleIndex < p.list.size() && uri.equals(p.list.get(articleIndex).link)) {
+                    p.list.remove(articleIndex);
+                    prefs.edit().putString("Playlists", gson.toJson(lists)).apply();
+                    return true;
+                }
+                return false;
+            }
+        }
+        return false;
     }
 }

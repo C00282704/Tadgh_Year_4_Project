@@ -13,7 +13,7 @@
         android:layout_height="90dp"
         android:layout_weight="1"
         android:background="#2B357C"
-        android:text="@string/Theia"
+        android:text="@string/Settings"
         android:textAlignment="center"
         android:textColor="@color/white"
         android:textSize="48sp"

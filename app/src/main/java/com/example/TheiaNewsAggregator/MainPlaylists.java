@@ -1,3 +1,7 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Displays all playlists the user has created and allows them to make more
+
 package com.example.TheiaNewsAggregator;
 
 import android.annotation.SuppressLint;
@@ -87,6 +91,7 @@ public class MainPlaylists extends AppCompatActivity {
         });
         displayPlaylists(playlists);
     }
+    // Adds user created playlists to the screen
     private void displayPlaylists(List<Playlist> playlists){
         new Thread(() -> {
             SharedPreferences prefs = getSharedPreferences("Prefs", Context.MODE_PRIVATE);

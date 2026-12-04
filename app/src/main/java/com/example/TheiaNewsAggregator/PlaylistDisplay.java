@@ -1,17 +1,18 @@
+//Author: Tadgh Fitzpatrick
+//Student Number: C00282704
+//Displays all articles within a given playlist that were saved by the user
+
 package com.example.TheiaNewsAggregator;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-// import android.graphics.Bitmap;
-// import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.DragEvent;
 import android.widget.ImageButton;
-// import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.EditText;
@@ -19,10 +20,6 @@ import android.widget.Button;
 import android.widget.PopupMenu;
 
 import com.google.gson.Gson;
-
-// import okhttp3.OkHttpClient;
-// import okhttp3.Request;
-// import okhttp3.Response;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -33,13 +30,9 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.gson.reflect.TypeToken;
 
 import java.io.IOException;
-// import java.net.MalformedURLException;
-// import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-// import java.util.regex.Matcher;
-// import java.util.regex.Pattern;
 
 
 public class PlaylistDisplay extends AppCompatActivity {
@@ -99,6 +92,8 @@ public class PlaylistDisplay extends AppCompatActivity {
             startActivity(new Intent(PlaylistDisplay.this, MainPlaylists.class));
             finish();
         }else{
+            TextView header = findViewById(R.id.header);
+            header.setText(playlist.name);
             LinearLayout mainContainer = findViewById(R.id.LL1);
             View scroll = findViewById(R.id.MainScroll);
             final Playlist currentPlaylist = playlist;
@@ -107,7 +102,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                     case DragEvent.ACTION_DRAG_STARTED:
                         return true;
 
-                    case DragEvent.ACTION_DRAG_ENTERED:
+                    case DragEvent.ACTION_DRAG_ENTERED: // Move the dragged row into the hovered row's slot so the list reorders itself live.
                         if (draggedRow != null && row != draggedRow) {
                             int slot = mainContainer.indexOfChild(row);
                             mainContainer.removeView(draggedRow);
@@ -115,7 +110,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                         }
                         return true;
 
-                    case DragEvent.ACTION_DRAG_LOCATION: {
+                    case DragEvent.ACTION_DRAG_LOCATION: { // Auto-scrolls when dragging near the top or bottom of the screen.
                         float y = row.getTop() - scroll.getScrollY() + event.getY();
                         int edge = scroll.getHeight() / 6;
                         if (y < edge) {
@@ -126,7 +121,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                         return true;
                     }
 
-                    case DragEvent.ACTION_DRAG_ENDED:
+                    case DragEvent.ACTION_DRAG_ENDED: // Rebuild the article order from the row tags and save it.
                         if (draggedRow != null) {
                             draggedRow.setAlpha(1f); 
                             draggedRow = null;
@@ -148,18 +143,22 @@ public class PlaylistDisplay extends AppCompatActivity {
                 String plName = playlist.name;
                 final Playlist finalPlaylist = playlist;
 
-                LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(300,150);
+                LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 TextView tv1 = new TextView(PlaylistDisplay.this);
                 tv1.setText(article.name);
                 tv1.setLayoutParams(titleLp);
-                tv1.setTextSize(30);
+                tv1.setTextSize(20);
+                tv1.setMaxLines(2);                                    // only allows 2 lines
+                tv1.setEllipsize(android.text.TextUtils.TruncateAt.END); // adds "…" when title is cut off
+                tv1.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                tv1.setPadding(16, 16, 16, 16);
 
                 String link = article.link;
                 LinearLayout listMain = new LinearLayout(PlaylistDisplay.this);
                 listMain.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-                listMain.setTag(article);
+                listMain.setTag(article); // Links each row to its Article so the new order can be read back after a drag.
                 listMain.setOnDragListener(dragListener);
-                listMain.setOnLongClickListener(lMVar -> {
+                listMain.setOnLongClickListener(lMVar -> { // The original row is hidden while its drag shadow is shown.
                     draggedRow = lMVar;
                     lMVar.startDragAndDrop(null, new View.DragShadowBuilder(lMVar), null, 0);
                     lMVar.setAlpha(0f); 
@@ -168,14 +167,17 @@ public class PlaylistDisplay extends AppCompatActivity {
                 listMain.setOnClickListener(lMVar -> {
                     Intent intent = new Intent(PlaylistDisplay.this, Article_Display.class);
                     intent.putExtra("uri", link);
+                    intent.putExtra("playlist", plName);
+                    intent.putExtra("index", mainContainer.indexOfChild(lMVar));
                     startActivity(intent);
                 });
 
                 Button editButton = new Button(PlaylistDisplay.this);
                 editButton.setText(getResources().getString(R.string.Edit));
-                LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(300, 150);
+                LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                editLp.gravity = android.view.Gravity.CENTER_VERTICAL;
                 editButton.setLayoutParams(editLp);
-                editButton.setTextSize(30);
+                editButton.setTextSize(18);
                 editButton.setOnClickListener(v -> {
                     PopupMenu popupMenu = new PopupMenu(this, v);
                     popupMenu.getMenuInflater().inflate(R.menu.edit_article_btn, popupMenu.getMenu());
@@ -209,7 +211,7 @@ public class PlaylistDisplay extends AppCompatActivity {
                                 .show();
                             return true;
                         } else if (itemId == R.id.delete) {
-                            new AlertDialog.Builder(v.getContext()) //make sure user wants to delete playlist
+                            new AlertDialog.Builder(v.getContext())
                                 .setTitle("Delete "+article.name+"?")
                                 .setPositiveButton("Yes", (dialog, which) -> {
                                         finalPlaylist.list.remove(article);
@@ -239,5 +241,10 @@ public class PlaylistDisplay extends AppCompatActivity {
                 mainContainer.addView(listMain);
             }
         }
+    }
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        recreate();   // rebuild the list from SharedPreferences
     }
 }

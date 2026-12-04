@@ -10,6 +10,7 @@ import java.util.Locale;
 public class runTTS implements Runnable {
     private final String text;
     private final TextToSpeech tts;
+    static final String LAST_ID = "Article_END";
 
     runTTS(String text, TextToSpeech tts) {
         this.text = text;
@@ -19,10 +20,21 @@ public class runTTS implements Runnable {
     @Override
     public void run() {
         int max = Math.min(TextToSpeech.getMaxSpeechInputLength(), 1000);
+        int mode;
+        String id;
         List<String> chunks = chunk(text, max);
         for (int i = 0; i < chunks.size(); i++) {
-            int mode = (i == 0) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
-            tts.speak(chunks.get(i), mode, null, "Article_" + i);
+            if (i == 0) {
+                mode = TextToSpeech.QUEUE_FLUSH;
+            } else {
+                mode = TextToSpeech.QUEUE_ADD;
+            }
+            if (i == chunks.size() - 1){
+                id = LAST_ID;
+            } else{
+                id = "Article_" + i;
+            }
+            tts.speak(chunks.get(i), mode, null, id);
         }
     }
 
